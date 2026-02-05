@@ -1,14 +1,19 @@
 {
-  "name": "jarbas_vida",
+  "name": "jarbas-memory-core",
   "version": "1.0.0",
-  "main": "index.js",
+  "description": "Memory storage API for Jarbas AI assistant using local JSON files",
+  "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/index.js",
+    "test": "node scripts/test_api.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "keywords": ["memory", "storage", "api", "jarbas", "openclaw"],
+  "author": "Folkz1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Folkz1/memoryjarbas.git"
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
