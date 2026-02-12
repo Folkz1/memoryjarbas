@@ -2,13 +2,13 @@
   "openapi": "3.0.0",
   "info": {
     "title": "Jarbas Memory Core API",
-    "description": "API para armazenamento e busca de memórias do assistente Jarbas.",
-    "version": "1.0.0"
+    "description": "API para memoria, estado do bridge remoto e filas de tarefas do Jarbas.",
+    "version": "1.1.0"
   },
   "servers": [
     {
       "url": "http://localhost:8787",
-      "description": "Local server"
+      "description": "Servidor local"
     }
   ],
   "components": {
@@ -20,19 +20,113 @@
       }
     },
     "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": false
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
       "MemoryRecord": {
         "type": "object",
         "properties": {
-          "id": { "type": "string" },
-          "key": { "type": "string", "nullable": true },
-          "type": { "type": "string" },
-          "title": { "type": "string" },
-          "content": { "type": "string" },
-          "tags": { "type": "array", "items": { "type": "string" } },
-          "source": { "type": "string", "nullable": true },
-          "metadata": { "type": "object" },
-          "created_at": { "type": "string", "format": "date-time" },
-          "updated_at": { "type": "string", "format": "date-time" }
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TaskSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "client": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee": {
+            "type": "string",
+            "nullable": true
+          },
+          "project_path": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     }
@@ -43,24 +137,59 @@
     }
   ],
   "paths": {
+    "/": {
+      "get": {
+        "summary": "Health check publico",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Servidor rodando"
+          }
+        }
+      }
+    },
     "/memory/save": {
       "post": {
-        "summary": "Create or Update a memory",
+        "summary": "Criar ou atualizar memoria",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["type", "title", "content"],
+                "required": [
+                  "type",
+                  "title",
+                  "content"
+                ],
                 "properties": {
-                  "key": { "type": "string" },
-                  "type": { "type": "string" },
-                  "title": { "type": "string" },
-                  "content": { "type": "string" },
-                  "tags": { "type": "array", "items": { "type": "string" } },
-                  "source": { "type": "string" },
-                  "metadata": { "type": "object" }
+                  "id": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  }
                 }
               }
             }
@@ -68,34 +197,33 @@
         },
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": { "type": "boolean" },
-                    "status": { "type": "string" },
-                    "id": { "type": "string" }
-                  }
-                }
-              }
-            }
+            "description": "Memoria salva"
+          },
+          "400": {
+            "description": "Campos invalidos"
+          },
+          "409": {
+            "description": "Key em conflito"
           }
         }
       }
     },
     "/memory/get": {
       "post": {
-        "summary": "Get a memory by ID or Key",
+        "summary": "Buscar memoria por id ou key",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string" },
-                  "key": { "type": "string" }
+                  "id": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -103,35 +231,53 @@
         },
         "responses": {
           "200": {
-            "description": "Found",
+            "description": "Registro encontrado",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "ok": { "type": "boolean" },
-                    "record": { "$ref": "#/components/schemas/MemoryRecord" }
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "record": {
+                      "$ref": "#/components/schemas/MemoryRecord"
+                    }
                   }
                 }
               }
             }
+          },
+          "404": {
+            "description": "Nao encontrado"
           }
         }
       }
     },
     "/memory/search": {
       "post": {
-        "summary": "Search memories",
+        "summary": "Pesquisar memorias",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "query": { "type": "string" },
-                  "type": { "type": "string" },
-                  "tags": { "type": "array", "items": { "type": "string" } },
-                  "limit": { "type": "integer" }
+                  "query": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "limit": {
+                    "type": "integer"
+                  }
                 }
               }
             }
@@ -139,16 +285,289 @@
         },
         "responses": {
           "200": {
-            "description": "Search results",
+            "description": "Resultado da busca"
+          }
+        }
+      }
+    },
+    "/memory/list_recent": {
+      "post": {
+        "summary": "Listar memorias recentes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lista de memorias"
+          }
+        }
+      }
+    },
+    "/bridge/sync": {
+      "post": {
+        "summary": "Atualizar estado atual do bridge remoto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url",
+                  "token"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "example": "https://abc.trycloudflare.com"
+                  },
+                  "token": {
+                    "type": "string"
+                  },
+                  "health_url": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "example": "cloudflare-quick-tunnel"
+                  },
+                  "instance": {
+                    "type": "string"
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "metadata": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado atualizado"
+          },
+          "400": {
+            "description": "Payload invalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bridge/current": {
+      "post": {
+        "summary": "Ler estado atual do bridge remoto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "include_token": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estado atual do bridge"
+          },
+          "404": {
+            "description": "Bridge ainda nao sincronizado"
+          }
+        }
+      }
+    },
+    "/bridge/healthcheck": {
+      "post": {
+        "summary": "Testar health do bridge salvo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timeout_ms": {
+                    "type": "integer",
+                    "default": 15000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado do health check"
+          },
+          "404": {
+            "description": "Bridge nao configurado"
+          }
+        }
+      }
+    },
+    "/bridge/proxy": {
+      "post": {
+        "summary": "Proxy para o bridge remoto atual",
+        "description": "Encaminha a chamada para o bridge remoto atualmente salvo via /bridge/sync. Isso evita depender de URL do tunnel no OpenClaw.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "description": "Metodo HTTP para encaminhar (GET ou POST)",
+                    "default": "POST",
+                    "example": "POST"
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "Path do endpoint do bridge remoto (ex: /run, /jobs/run, /files/list)",
+                    "example": "/run"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "description": "Body JSON encaminhado para o bridge quando method=POST"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "description": "Timeout do proxy em ms",
+                    "default": 300000,
+                    "example": 600000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resposta do bridge remoto (transparente)"
+          },
+          "404": {
+            "description": "Bridge nao configurado"
+          }
+        }
+      }
+    },
+    "/tasks/save": {
+      "post": {
+        "summary": "Criar ou atualizar task",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "example": "queued"
+                  },
+                  "source": {
+                    "type": "string",
+                    "example": "openclaw"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "example": "high"
+                  },
+                  "assignee": {
+                    "type": "string",
+                    "example": "jarbas"
+                  },
+                  "project_path": {
+                    "type": "string"
+                  },
+                  "due_date": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "metadata": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Task salva",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "ok": { "type": "boolean" },
-                    "results": {
-                      "type": "array",
-                      "items": { "$ref": "#/components/schemas/MemoryRecord" }
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/TaskSummary"
                     }
                   }
                 }
@@ -158,17 +577,22 @@
         }
       }
     },
-    "/memory/list_recent": {
+    "/tasks/get": {
       "post": {
-        "summary": "List recent memories",
+        "summary": "Buscar task por id ou key",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "limit": { "type": "integer" },
-                  "type": { "type": "string" }
+                  "id": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -176,21 +600,153 @@
         },
         "responses": {
           "200": {
-            "description": "Recent list",
+            "description": "Task encontrada"
+          },
+          "404": {
+            "description": "Task nao encontrada"
+          }
+        }
+      }
+    },
+    "/tasks/update_status": {
+      "post": {
+        "summary": "Atualizar status de task existente",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "example": "running"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "updated_by": {
+                    "type": "string",
+                    "example": "openclaw"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status atualizado"
+          },
+          "404": {
+            "description": "Task nao encontrada"
+          }
+        }
+      }
+    },
+    "/tasks/list": {
+      "post": {
+        "summary": "Listar tasks com filtros",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "default": 50
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "open_only": {
+                    "type": "boolean"
+                  },
+                  "closed_only": {
+                    "type": "boolean"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "client": {
+                    "type": "string"
+                  },
+                  "assignee": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
+                  },
+                  "project_path": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lista de tasks",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "ok": { "type": "boolean" },
-                    "results": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "tasks": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/MemoryRecord" }
+                      "items": {
+                        "$ref": "#/components/schemas/TaskSummary"
+                      }
                     }
                   }
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/tasks/summary": {
+      "post": {
+        "summary": "Resumo agregado das tasks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "limit": {
+                    "type": "integer",
+                    "default": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resumo de tarefas por status"
           }
         }
       }

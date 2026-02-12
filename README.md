@@ -1,164 +1,115 @@
-# Jarbas Memory Core 🧠
+# Jarbas Memory Core
 
-API de armazenamento de memórias para o assistente Jarbas, usando arquivos JSON locais com escrita atômica e busca full-text.
+API central do Jarbas para:
 
-## 🚀 Features
+- memoria (`/memory/*`)
+- estado vivo do bridge remoto (`/bridge/*`)
+- fila e controle de tarefas (`/tasks/*`)
 
-- ✅ **Armazenamento Local**: Arquivos JSON organizados por data (YYYY/MM)
-- ✅ **Busca Full-Text**: Busca simples e eficiente com ranking por relevância
-- ✅ **Escrita Atômica**: Lock files para evitar corrupção de dados
-- ✅ **API REST**: 4 endpoints principais (save, get, search, list_recent)
-- ✅ **Autenticação**: Bearer token para proteger endpoints
-- ✅ **Docker Ready**: Dockerfile otimizado para deploy
+Esse servico e o ponto de verdade que o OpenClaw deve consultar.
 
-## 📦 Instalação
+## Objetivo operacional
+
+Com essa arquitetura, o Jarbas consegue:
+
+1. receber tarefas suas e dos clientes
+2. manter backlog e status em aberto
+3. descobrir automaticamente URL/token atuais do bridge
+4. acionar CLIs no seu PC via `remote-executor` (Codex, Claude CLI, PowerShell, etc.)
+
+## Endpoints principais
+
+### Publico
+
+- `GET /` health do Jarbas Memory Core
+
+### Memoria
+
+- `POST /memory/save`
+- `POST /memory/get`
+- `POST /memory/search`
+- `POST /memory/list_recent`
+
+### Bridge dinamico
+
+- `POST /bridge/sync` atualiza URL/token/health atuais do bridge
+- `POST /bridge/current` retorna bridge atual (com token mascarado por padrao)
+- `POST /bridge/healthcheck` testa `health_url` salvo
+- `POST /bridge/proxy` faz proxy para o bridge remoto atual (sem depender de URL do tunnel no OpenClaw)
+
+### Tasks
+
+- `POST /tasks/save` cria/atualiza task
+- `POST /tasks/get` busca task por id/key
+- `POST /tasks/update_status` muda status com historico
+- `POST /tasks/list` lista com filtros (open_only, client, assignee, etc.)
+- `POST /tasks/summary` resumo agregado por status
+
+OpenAPI completo: `openapi.json`
+
+## Setup local
 
 ```bash
-# Clone o repositório
-git clone https://github.com/Folkz1/memoryjarbas.git
-cd memoryjarbas
-
-# Instale as dependências
 npm install
-
-# Configure as variáveis de ambiente (opcional)
-echo "JARBAS_MEMORY_AUTH_TOKEN=seu-token-secreto" > .env
-
-# Inicie o servidor
 npm start
 ```
 
-## 🔧 Variáveis de Ambiente
+Servidor padrao: `http://localhost:8787`
 
-| Variável                          | Descrição                          | Padrão               |
-| --------------------------------- | ---------------------------------- | -------------------- |
-| `JARBAS_MEMORY_DIR`               | Diretório para armazenar memórias  | `./jarbas_memory`    |
-| `JARBAS_MEMORY_AUTH_TOKEN`        | Token de autenticação (Bearer)     | _(vazio - sem auth)_ |
-| `JARBAS_MEMORY_MAX_CONTENT_CHARS` | Limite de caracteres do conteúdo   | `50000`              |
-| `JARBAS_MEMORY_SEARCH_TEXT_CHARS` | Limite de chars no índice de busca | `10000`              |
-| `PORT`                            | Porta do servidor                  | `8787`               |
+## Variaveis de ambiente
 
-## 📡 API Endpoints
+Arquivo de exemplo: `.env.example`
 
-### 1. Salvar Memória
+- `JARBAS_MEMORY_AUTH_TOKEN`: token Bearer da API
+- `JARBAS_MEMORY_DIR`: diretorio de persistencia
+- `PORT`: porta HTTP
 
-```bash
-POST /memory/save
-Authorization: Bearer <token>
+## Integracao com o bridge do PC
 
-{
-  "key": "meta_2026",
-  "type": "objetivo",
-  "title": "Meta de 20k em 10 dias",
-  "content": "Detalhes da meta...",
-  "tags": ["vendas", "youtube"],
-  "source": "whatsapp",
-  "metadata": { "prioridade": "alta" }
-}
-```
+No PC local, o script `skills/remote-executor/capture-tunnel-url.js` agora:
 
-### 2. Buscar Memória
+1. captura a nova URL do Cloudflare Tunnel
+2. envia WhatsApp via Evolution API
+3. chama `POST /bridge/sync` no Jarbas Memory Core
 
-```bash
-POST /memory/get
-Authorization: Bearer <token>
+Para isso funcionar, configure no `.env` do `remote-executor`:
 
-{ "id": "01HT9Z..." }
-# ou
-{ "key": "meta_2026" }
-```
+- `BRIDGE_TOKEN`
+- `JARBAS_MEMORY_URL` (URL do Jarbas Memory Core)
+- `JARBAS_MEMORY_TOKEN` (token da API do Jarbas)
+- `EVOLUTION_URL`
+- `EVOLUTION_KEY`
+- `EVOLUTION_INSTANCE`
+- `NOTIFY_NUMBER`
 
-### 3. Pesquisar Memórias
+## EasyPanel (o que precisa fazer)
 
-```bash
-POST /memory/search
-Authorization: Bearer <token>
+1. Deploy deste repo com volume persistente montado em `/app/jarbas_memory`
+2. Definir `JARBAS_MEMORY_AUTH_TOKEN` (obrigatorio em producao)
+3. Expor a porta `8787` no dominio do app
+4. Validar `GET /` e depois testar `POST /bridge/current`
 
-{
-  "query": "20k 10 dias",
-  "type": "objetivo",
-  "tags": ["youtube"],
-  "limit": 10
-}
-```
+## OpenClaw (o que precisa fazer)
 
-### 4. Listar Recentes
+1. Atualizar a skill do Jarbas usando `openapi.json` deste repo
+2. Configurar Authorization Bearer com `JARBAS_MEMORY_AUTH_TOKEN`
+3. Usar `/tasks/*` para backlog e execucao
+4. Antes de chamar o bridge remoto, consultar `/bridge/current`
+5. Usar URL/token retornados para chamar `remote-executor` (`/run`, `/jobs/run`, etc.)
+
+## Fluxo recomendado de trabalho
+
+1. Usuario/cliente cria task -> `POST /tasks/save`
+2. Agente lista pendencias -> `POST /tasks/list` com `open_only=true`
+3. Agente marca `running` -> `POST /tasks/update_status`
+4. Agente pega bridge atual -> `POST /bridge/current`
+5. Agente executa comandos no PC pelo `remote-executor`
+6. Agente marca `done` (ou `blocked`) e adiciona nota
+
+## Teste rapido
 
 ```bash
-POST /memory/list_recent
-Authorization: Bearer <token>
-
-{ "limit": 20, "type": "objetivo" }
+node scripts/test_api.js
 ```
 
-## 🐳 Deploy com Docker
-
-```bash
-# Build
-docker build -t jarbas-memory-core .
-
-# Run
-docker run -d \
-  -p 8787:8787 \
-  -v /path/to/data:/app/jarbas_memory \
-  -e JARBAS_MEMORY_AUTH_TOKEN=seu-token \
-  jarbas-memory-core
-```
-
-### Deploy no EasyPanel
-
-1. Conecte este repositório ao EasyPanel
-2. Configure as variáveis de ambiente (principalmente `JARBAS_MEMORY_AUTH_TOKEN`)
-3. Monte um volume persistente em `/app/jarbas_memory`
-4. Deploy! 🚀
-
-## 🧪 Testes
-
-```bash
-npm test
-```
-
-O script de teste (`scripts/test_api.js`) valida todos os endpoints automaticamente.
-
-## 📁 Estrutura de Dados
-
-### Arquivo Individual
-
-```
-jarbas_memory/
-  records/
-    2026/
-      02/
-        01HT9Z....json
-```
-
-### Índice
-
-```
-jarbas_memory/
-  MEMORY_INDEX.json
-```
-
-O índice mantém metadados de todas as memórias para busca rápida sem precisar abrir todos os arquivos.
-
-## 🔐 Segurança
-
-- **Autenticação**: Configure `JARBAS_MEMORY_AUTH_TOKEN` para proteger a API
-- **CORS**: Habilitado por padrão (ajuste em `src/index.js` se necessário)
-- **Validação**: Campos obrigatórios validados (type, title, content)
-
-## 📖 OpenAPI Spec
-
-O arquivo `openapi.json` contém a especificação completa da API, útil para integração com ferramentas como OpenClaw, Postman, etc.
-
-## 🤝 Integração com OpenClaw
-
-Este projeto foi desenvolvido para ser usado como skill do OpenClaw. Use o `openapi.json` para configurar os webhooks automaticamente.
-
-## 📝 Licença
-
-MIT
-
----
-
-Desenvolvido para o assistente **Jarbas** 🤖
+Esse script valida endpoints de memoria. Para bridge/tasks, use chamadas HTTP com token.

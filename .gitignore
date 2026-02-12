@@ -4,6 +4,9 @@ node_modules
 *.log
 test_memory_data
 jarbas_memory
+.tmp_test_memory_data
+.claude
+skills
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
