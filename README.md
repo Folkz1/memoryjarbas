@@ -113,3 +113,4 @@ node scripts/test_api.js
 ```
 
 Esse script valida endpoints de memoria. Para bridge/tasks, use chamadas HTTP com token.
+CODEX_ORCHESTRATOR_SMOKE_OK_4
